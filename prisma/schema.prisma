@@ -1,0 +1,180 @@
+// Al Amin LMS - Prisma Schema
+// Learning Management System for Al Amin Edu Oasis (Malaysia)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("student") // admin | teacher | student
+  position     String?
+  institution  String?
+  phone        String?
+  avatarUrl    String?
+  icEncrypted  String?  // encrypted IC number (stored, for admin only)
+  icMasked     String?  // masked display version e.g. 990101-XX-XXXX
+  cpdTarget    Int      @default(40) // annual CPD hours target (teachers)
+  status       String   @default("active") // active | inactive
+  bio          String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  enrollments        Enrollment[]
+  attendances        TrainingAttendance[]
+  certificates       Certificate[]
+  quizResults        QuizResult[]
+  createdCourses     Course[]
+  notifications      Notification[]
+  conductedSessions  TrainingSession[]
+}
+
+model Course {
+  id            String   @id @default(cuid())
+  title         String
+  description   String
+  category      String   // Pedagogi | ICT | Pengurusan Bilik Darjah | Kemahiran Insaniah
+  level         String   @default("Pertengahan") // Asas | Pertengahan | Lanjutan
+  durationHours Int
+  status        String   @default("published") // draft | published | archived
+  thumbnailUrl  String?
+  tags          String?  // JSON array of tags
+  createdBy     String
+  creator       User     @relation(fields: [createdBy], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  modules      Module[]
+  enrollments  Enrollment[]
+  certificates Certificate[]
+}
+
+model Module {
+  id            String   @id @default(cuid())
+  courseId      String
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?
+  contentType   String   // video | pdf | slides | link | quiz | text
+  contentUrl    String?
+  contentText   String?  // text content / summary
+  durationMin   Int      @default(0)
+  sequenceOrder Int
+  createdAt     DateTime @default(now())
+
+  quizQuestions   QuizQuestion[]
+  quizResults     QuizResult[]
+  moduleProgress  ModuleProgress[]
+}
+
+model QuizQuestion {
+  id        String @id @default(cuid())
+  moduleId  String
+  module    Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  question  String
+  options   String // JSON array of option strings
+  answer    Int    // index of correct option
+  points    Int    @default(1)
+}
+
+model Enrollment {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id])
+  fullName        String
+  icEncrypted     String
+  icMasked        String
+  schoolName      String
+  progressPercent Int      @default(0)
+  status          String   @default("active") // active | completed
+  enrolledAt      DateTime @default(now())
+  completedAt     DateTime?
+
+  moduleProgress ModuleProgress[]
+}
+
+model ModuleProgress {
+  id           String   @id @default(cuid())
+  enrollmentId String
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  moduleId     String
+  module       Module   @relation(fields: [moduleId], references: [id])
+  completed    Boolean  @default(false)
+  completedAt  DateTime?
+}
+
+model TrainingSession {
+  id        String   @id @default(cuid())
+  title     String
+  date      DateTime
+  hours     Int
+  trainerId String?
+  trainer   User?    @relation(fields: [trainerId], references: [id])
+  location  String
+  category  String   // Pedagogi | ICT | Pengurusan Bilik Darjah | Kemahiran Insaniah
+  description String?
+  createdAt DateTime @default(now())
+
+  attendance   TrainingAttendance[]
+  certificates Certificate[]
+}
+
+model TrainingAttendance {
+  id               String   @id @default(cuid())
+  sessionId        String
+  session          TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  hoursEarned      Int
+  attendanceStatus String   @default("present") // present | absent | late
+  createdAt        DateTime @default(now())
+}
+
+model Certificate {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  courseId       String?
+  course         Course?  @relation(fields: [courseId], references: [id])
+  sessionId      String?
+  session        TrainingSession? @relation(fields: [sessionId], references: [id])
+  type           String   // course | training
+  certificateNo  String   @unique
+  issuedDate     DateTime @default(now())
+  fullName       String
+  icMasked       String
+  schoolName     String
+  hours          Int      @default(0)
+}
+
+model QuizResult {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  moduleId    String
+  module      Module   @relation(fields: [moduleId], references: [id])
+  score       Int      // percentage 0-100
+  totalQuestions Int
+  correctAnswers Int
+  attemptDate DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  message   String
+  type      String   @default("info") // info | success | warning
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
