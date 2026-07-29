@@ -6,8 +6,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL")
 }
 
 model User {
@@ -101,6 +102,8 @@ model Enrollment {
   completedAt     DateTime?
 
   moduleProgress ModuleProgress[]
+
+  @@unique([userId, courseId])
 }
 
 model ModuleProgress {
@@ -111,6 +114,8 @@ model ModuleProgress {
   module       Module   @relation(fields: [moduleId], references: [id])
   completed    Boolean  @default(false)
   completedAt  DateTime?
+
+  @@unique([enrollmentId, moduleId])
 }
 
 model TrainingSession {
@@ -138,6 +143,8 @@ model TrainingAttendance {
   hoursEarned      Int
   attendanceStatus String   @default("present") // present | absent | late
   createdAt        DateTime @default(now())
+
+  @@unique([sessionId, userId])
 }
 
 model Certificate {
